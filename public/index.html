@@ -21,14 +21,14 @@ input{width:100%;padding:11px;margin:5px 0;border-radius:10px;border:1px solid #
 <div id="last"></div></section>
 
 <section class="card" id="authCard"><h3>Login / Signup</h3>
-<input id="name" placeholder="Name (signup ki)" aria-label="Name">
+<input id="name" placeholder="Name " aria-label="Name">
 <input id="email" placeholder="Email" aria-label="Email">
 <input id="pass" type="password" placeholder="Password" aria-label="Password">
 <div class="row"><button onclick="auth('signup')">Signup</button>
 <button onclick="auth('login')">Login</button></div><div id="authMsg"></div></section>
 
 <section class="card"><h3>Predict Next Over Runs</h3>
-<p class="muted" id="predInfo">Login chesi predict chey</p>
+<p class="muted" id="predInfo">Login to predict </p>
 <div class="row">
 <button onclick="predict('0-5')">0-5</button>
 <button onclick="predict('6-10')">6-10</button>
@@ -63,7 +63,7 @@ let d=document.createElement('div');d.className='ball';d.id='ball'+m.seq;d.textC
 if(m.type=='commentary'){let d=$('ball'+m.seq);if(d)d.textContent=d.textContent.split(':')[0]+': '+m.commentary}
 if(m.type=='chat'){let d=document.createElement('div');d.textContent=m.name+': '+m.text;$('chat').append(d)}
 if(m.type=='leaderboard')loadBoard()};
-ws.onclose=()=>{$('meta').textContent='Reconnecting... missed balls vasthayi';setTimeout(connect,1000)}}
+ws.onclose=()=>{$('meta').textContent='Reconnecting... missed balls will be replayed';setTimeout(connect,1000)}}
 connect();loadBoard();
 fetch('/api/matches/demo/chat').then(r=>r.json()).then(j=>j.chat.forEach(c=>{let d=document.createElement('div');d.textContent=c.name+': '+c.text;$('chat').append(d)}));
 </script></body></html>
