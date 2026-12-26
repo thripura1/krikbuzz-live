@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krikbuzz Live</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#0b1220;color:#fff}
+header{background:#009270;padding:14px;font-size:22px;font-weight:800}
+main{max-width:720px;margin:auto;padding:12px;display:grid;gap:12px}
+.card{background:#16213a;border-radius:14px;padding:14px}
+.score{font-size:42px;font-weight:900}.muted{color:#aab}
+button{background:#009270;color:#fff;border:0;padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+input{width:100%;padding:11px;margin:5px 0;border-radius:10px;border:1px solid #334;background:#0b1220;color:#fff}
+.row{display:flex;gap:8px}.row input{flex:1}.ball{padding:8px 0;border-bottom:1px solid #263354}
+.badge{background:#e11;padding:2px 8px;border-radius:20px;font-size:12px}
+</style></head><body>
+<header>🏏 Krikbuzz Live <span class="badge">LIVE</span></header>
+<main>
+<section class="card" aria-live="polite">
+<div class="muted">India vs Australia • Demo Match</div>
+<div class="score" id="score">Loading...</div>
+<div id="meta" class="muted">Connecting...</div>
+<div id="last"></div></section>
+
+<section class="card" id="authCard"><h3>Login / Signup</h3>
+<input id="name" placeholder="Name (signup ki)" aria-label="Name">
+<input id="email" placeholder="Email" aria-label="Email">
+<input id="pass" type="password" placeholder="Password" aria-label="Password">
+<div class="row"><button onclick="auth('signup')">Signup</button>
+<button onclick="auth('login')">Login</button></div><div id="authMsg"></div></section>
+
+<section class="card"><h3>Predict Next Over Runs</h3>
+<p class="muted" id="predInfo">Login chesi predict chey</p>
+<div class="row">
+<button onclick="predict('0-5')">0-5</button>
+<button onclick="predict('6-10')">6-10</button>
+<button onclick="predict('11+')">11+</button></div>
+<div id="predMsg"></div><h4>Leaderboard</h4><div id="board">No predictions yet</div></section>
+
+<section class="card"><h3>Ask the Match 🤖</h3>
+<div class="row"><input id="q" placeholder="Who is the top scorer?">
+<button onclick="ask()">Ask</button></div><p id="ans"></p></section>
+
+<section class="card"><h3>Fan Chat</h3><div id="chat"></div>
+<div class="row"><input id="chatText" placeholder="Message..." onkeydown="if(event.key=='Enter')sendChat()">
+<button onclick="sendChat()">Send</button></div><div id="chatMsg"></div></section>
+
+<section class="card"><h3>Ball by Ball</h3><div id="feed">Waiting for first ball...</div></section>
+</main>
+<script>
+let token=localStorage.token||'',lastSeq=+localStorage.lastSeq||0,cur={innings:1,over:0};
+const $=id=>document.getElementById(id);
+function headers(){return{'Content-Type':'application/json',Authorization:'Bearer '+token}}
+async function auth(t){let r=await fetch('/api/auth/'+t,{method:'POST',headers:headers(),body:JSON.stringify({name:$('name').value,email:$('email').value,password:$('pass').value})});let j=await r.json();if(j.token){token=j.token;localStorage.token=token;$('authMsg').textContent='Welcome '+j.user.name+' ('+j.user.role+')'}else $('authMsg').textContent=j.error}
+async function predict(bucket){let over=cur.over+1;let r=await fetch('/api/matches/demo/predictions',{method:'POST',headers:headers(),body:JSON.stringify({innings:cur.innings,over,bucket})});let j=await r.json();$('predMsg').textContent=r.ok?`Predicted ${bucket} for over ${over+1}`:j.error;loadBoard()}
+async function loadBoard(){let j=await(await fetch('/api/matches/demo/leaderboard')).json();$('board').innerHTML=j.leaderboard.length?j.leaderboard.map((x,i)=>`${i+1}. ${x.name} - ${x.points} pts`).join('<br>'):'No predictions yet'}
+async function ask(){$('ans').textContent='Thinking...';let j=await(await fetch('/api/matches/demo/ask',{method:'POST',headers:headers(),body:JSON.stringify({question:$('q').value})})).json();$('ans').textContent=j.answer}
+async function sendChat(){let r=await fetch('/api/matches/demo/chat',{method:'POST',headers:headers(),body:JSON.stringify({text:$('chatText').value})});let j=await r.json();$('chatMsg').textContent=r.ok?'':j.error;if(r.ok)$('chatText').value=''}
+function connect(){let proto=location.protocol=='https:'?'wss':'ws';let ws=new WebSocket(`${proto}://${location.host}/ws?matchId=demo&since=${lastSeq}`);
+ws.onmessage=e=>{let m=JSON.parse(e.data);
+if(m.type=='ball'&&m.seq>lastSeq){lastSeq=m.seq;localStorage.lastSeq=lastSeq;cur={innings:m.innings,over:m.over};
+if(m.score){$('score').textContent=`${m.score.runs}/${m.score.wickets}`;$('meta').textContent=`Innings ${m.innings} • Overs ${m.score.overs} • Run Rate ${m.score.runRate}`}
+$('last').textContent=m.commentary;$('predInfo').textContent=`Next over: ${m.over+2} (Innings ${m.innings})`;
+let d=document.createElement('div');d.className='ball';d.id='ball'+m.seq;d.textContent=`${m.over}.${m.ball} ${m.bowler} to ${m.batter}: ${m.commentary}`;$('feed').prepend(d);while($('feed').children.length>30)$('feed').lastChild.remove()}
+if(m.type=='commentary'){let d=$('ball'+m.seq);if(d)d.textContent=d.textContent.split(':')[0]+': '+m.commentary}
+if(m.type=='chat'){let d=document.createElement('div');d.textContent=m.name+': '+m.text;$('chat').append(d)}
+if(m.type=='leaderboard')loadBoard()};
+ws.onclose=()=>{$('meta').textContent='Reconnecting... missed balls vasthayi';setTimeout(connect,1000)}}
+connect();loadBoard();
+fetch('/api/matches/demo/chat').then(r=>r.json()).then(j=>j.chat.forEach(c=>{let d=document.createElement('div');d.textContent=c.name+': '+c.text;$('chat').append(d)}));
+</script></body></html>
